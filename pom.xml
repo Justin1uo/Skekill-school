@@ -18,7 +18,8 @@
     <description>高并发高校选课系统（简历项目）：双粒度并发控制 + 多级缓存 + 异步落库 + 限流 + 实测压测演进</description>
 
     <properties>
-        <!-- 本机是 JDK 21，用 release=17 编译，与蓝图锁定的 JDK 17 目标一致，无需另装 JDK -->
+        <!-- 编译必须用 D:/develop/JDK（21.0.11）：默认 JAVA_HOME 的 JDK 25 会让 Lombok 1.18.36 注解处理器失效
+             （@Data/@Slf4j 生成的 getter/log 找不到符号，2026-12-15 实测）。21 下 release=17 编译通过 -->
         <java.version>17</java.version>
         <mybatis-plus.version>3.5.5</mybatis-plus.version>
         <redisson.version>3.27.2</redisson.version>

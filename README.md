@@ -33,7 +33,8 @@ JDK 17 · Spring Boot 3.2 · MyBatis-Plus 3.5 · MySQL 8 · Redis（Lua 原子�
 mysql -uroot -p < sql/schema.sql
 # 2. Redis：本机原生 Redis
 cd /d/develop/Redis && ./redis-server.exe redis.windows.conf &
-# 3. 填好 application.yml 中 MYSQL_PASSWORD 后启动
+# 3. 填好 application-local.yml 中 MySQL/Redis 密码后启动（该文件不进 Git）
+# 4. RabbitMQ（Stage 3 起需要）：双击 D:\develop\RabbitMQ\start-rabbitmq.bat，管理台 localhost:15672 (guest/guest)
 mvn spring-boot:run
 curl localhost:8080/actuator/health
 ```

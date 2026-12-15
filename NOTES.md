@@ -15,6 +15,7 @@
 | 9/26 | S0 | 本机原生 Redis 是 3.2.100（微软 Windows 移植版），蓝图目标 7.x | 项目用到的命令（EVAL/GET/DECR/SADD/SISMEMBER/HSET/PEXPIRE）与 Redisson(3.0+)/Lettuce 均兼容 3.2，已实测 EVAL+SADD/SISMEMBER 通过 | 开发期先用 3.2；部署用 Docker redis:7-alpine。若 Day 4 锁相关出现莫名报错，备选方案：换 tporadowski Redis 5.0.14 Windows 版（10 分钟迁移） | 🔄 观察 |
 | 9/28 | S0 | PowerShell 执行 `mysql -uroot -p < sql/schema.sql` 报「"<"运算符是为将来使用而保留」 | PowerShell 不支持 `<` 输入重定向（bash/cmd 专属语法），不是 MySQL 的问题 | 用 `mysql -uroot -p -e "source sql/schema.sql"`（mysql 自己读文件，还避开 PS 管道 GBK 编码坑）；根治：VSCode 终端默认 profile 改为 Git Bash，指南里的命令都是 bash 语法 | ✅ |
 | 9/28 | S0 | PowerShell 执行 `curl localhost:8080/actuator/health` 报「无法识别该 URI 前缀」 | PS 的 `curl` 是 Invoke-WebRequest 别名（非真 curl），且该写法缺 `http://` 前缀；应用本身正常（后台实测 health=UP，Stage 0 已过） | 用 `curl.exe http://localhost:8080/...`；指南新增「0.终端约定」章节 + PS 对照表；约定：以后所有命令必须注明执行终端 | ✅ |
+| 12/15 | S0 复核 | 旧快照写「Docker/WSL 未装、JDK 21」，与现状不符 | 9 月之后本机环境变化，文档没有跟着更新 | 实测复核：JDK 25.0.5.1（`mvn -q compile` 仍通过）、Docker 29.8.2 + Compose v5.6.0、WSL 用户确认已装；MySQL80 Running、Redis 仍 3.2.100；同步修正 AGENTS/CLAUDE/NOTES/README/pom 注释 | ✅ |
 | | | | | | |
 
 <!-- 模板（复制上面一行填写）：
@@ -38,13 +39,13 @@
 
 | 项 | 值 |
 |---|---|
-| MySQL | 本机服务 `MySQL80`（8.0），root 密码在 application-local.yml |
-| Redis | `d:\develop\Redis`，**3.2.100**，启动：`./redis-server.exe redis.windows.conf`，密码见 application-local.yml，CLI：`redis-cli.exe -a <密码>` |
-| RabbitMQ | 未装，Day 5 用 winget 装（Erlang.ErlangOTP + RabbitMQ.RabbitMQ） |
+| MySQL | 本机服务 `MySQL80`（8.0，12-15 复核 Running），root 密码在 application-local.yml |
+| Redis | `d:\develop\Redis`，**3.2.100**（12-15 复核未变），启动：`./redis-server.exe redis.windows.conf`，密码见 application-local.yml，CLI：`redis-cli.exe -a <密码>` |
+| RabbitMQ | 4.4.1 zip 解压到 `D:\develop\RabbitMQ`，Erlang 29.2 在 `D:\develop\Erlang-29.2`（2026-12-15 安装）；启动 `start-rabbitmq.bat`，节点名 `rabbit@localhost`（中文主机名会让 CLI badarg），数据/日志已迁到 D 盘 |
 | JMeter | `d:\develop\apache-jmeter-5.6.3`（与蓝图要求 5.6 一致，免装） |
-| JDK / Maven | JDK 21（编译目标 17）/ Maven 3.9.15 |
-| Docker | ❌ 未装（WSL 也未装），Stage 6 部署时决策 |
-| Git 打点 | v1-baseline → v2-cache-warmup → v2-lock-lua → v3-mq → v4-ratelimit → v5-fulllua → v1.0 |
+| JDK / Maven | **JDK 25.0.5.1**（12-15 复核，`mvn -q compile` 通过）/ Maven 3.9.15（`D:\develop\maven`） |
+| Docker / WSL | **均已装**（12-15 复核）：WSL 用户确认已装、Docker Desktop 29.8.2 + Compose v5.6.0；Stage 6 无需再装环境 |
+| Git 打点 | 计划 v1-baseline → v2-cache-warmup → v2-lock-lua → v3-mq → v4-ratelimit → v5-fulllua → v1.0；**截至 12-15 实际无 tag**，Stage 0/1/2 已提交但漏打点 |
 
 ## 🎤 面试 15 问答案要点（Day 7 填，问题清单见蓝图第 11 节）
 

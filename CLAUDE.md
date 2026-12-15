@@ -24,16 +24,19 @@
 - Redis key 命名统一在 `CacheKeys.java`，禁止散落硬编码
 - Service 层写裸 `@Service` 类，不做 interface+Impl（Boot 默认 CGLIB 代理，"为代理而抽接口"前提已消失；全项目无运行时多实现点；2026-10-07 与用户讨论后裁决维持，勿再翻案）
 
-## 本机环境事实（2026-09-26 盘点）
+## 本机环境事实（2026-12-15 复核）
 
-- Windows 11；JDK 21（pom 编译目标 17）；Maven 3.9.15；Git 2.54
-- MySQL 8.0 = 本机服务 `MySQL80`（非 Docker）；Redis = `d:\develop\Redis` 原生 Windows 版 **3.2.100**（开机需手动启动，密码见 application-local.yml；EVAL/SADD/SISMEMBER 已实测可用，部署目标仍是 redis:7）
-- **Docker / WSL 未安装**——不要给出依赖 Docker 的本地开发步骤；部署（Stage 6）时再决策
-- RabbitMQ 未装（Day 5 winget 安装）；JMeter 在 `d:\develop\apache-jmeter-5.6.3`
+- Windows 11；**JDK 25.0.5.1**（pom 编译目标 17，`mvn -q compile` 实测通过）；Maven 3.9.15（`D:\develop\maven`）；Git 2.54
+- MySQL 8.0 = 本机服务 `MySQL80`（Running，非 Docker）；Redis = `d:\develop\Redis` 原生 Windows 版 **3.2.100**（开机需手动启动，密码见 application-local.yml；EVAL/SADD/SISMEMBER 已实测可用，部署目标仍是 redis:7）
+- **WSL 已安装**（用户 2026-12-15 确认；本机沙箱拦截 wsl.exe，未直接核验发行版）；**Docker Desktop 29.8.2 + Compose v5.6.0 已装** —— Stage 6 无需再装环境，开发期仍用原生 MySQL/Redis
+- RabbitMQ **4.4.1** = `D:\develop\RabbitMQ`（zip 解压版，无 Windows 服务，启动用 `start-rabbitmq.bat`）；Erlang 29.2 = `D:\develop\Erlang-29.2`；固定节点名 `rabbit@localhost`（本机中文主机名会让 rabbitmqctl 报 badarg），数据/日志在 `D:\develop\RabbitMQ\{data,log}`；管理台 `localhost:15672`（guest/guest）。⚠️ `/api/overview` 因中文 Windows GBK 字节返回 500（显示层问题，不影响 AMQP 5672）；JMeter 在 `d:\develop\apache-jmeter-5.6.3`
 - redis-cli 用法：`/d/develop/Redis/redis-cli.exe -a <密码>`；mysql CLI 可用
 
 ## 当前进度快照
 
-- [x] Stage 0：骨架 + 通用层 + 实体/Mapper + schema.sql + Lua 脚本文件 + docker/（2026-09-26 由 Claude Code 搭建；health=UP 已实测）
-- [x] Stage 1：gen-data + 朴素选课（v1 基线）+ /mine —— 代码已完成并编译通过（待用户重启验证后 commit + tag v1-baseline）
-- 进度以 git tag 为准：v1-baseline → v2-cache-warmup → v2-lock-lua → v3-mq → v4-ratelimit → v5-fulllua → v1.0
+- [x] Stage 0：骨架 + 通用层 + 实体/Mapper + schema.sql + Lua 脚本文件 + docker/（health=UP 已实测）
+- [x] Stage 1：gen-data + 朴素选课（v1 基线）+ /mine —— 已提交
+- [x] Stage 2：Caffeine L1 + Redis L2 + 空值防穿透 + Redisson 防击穿 + `/api/admin/warmup` —— 已提交（HEAD `14d56e8`，2026-10-10）
+- [ ] Stage 3 起（Lua + 锁 + 事务 + MQ + 限流 + 压测 + 部署）未开始
+- ⚠️ **截至 2026-12-15 实际没有任何 git tag**，"进度以 tag 为准"暂不适用，以代码为准
+- 计划打点：v1-baseline → v2-cache-warmup → v2-lock-lua → v3-mq → v4-ratelimit → v5-fulllua → v1.0

@@ -60,7 +60,7 @@
 | DB | MySQL 8.0 | |
 | 缓存 | Redis 7.x + Caffeine（本地 L1） | Lua 脚本、原子扣减 |
 | 分布式锁 | Redisson 3.27+ | 看门狗续期、可重入锁 |
-| 消息 | RabbitMQ 3.x | 异步落库、死信 |
+| 消息 | RabbitMQ 3.x（本机开发实际装 **4.4.1**，2026-12-15；3.x 已 EOL 且 winget 无包，Spring AMQP 客户端兼容；Docker 部署版本 Stage 6 再定） | 异步落库、死信 |
 | 限流 | Redis + Lua 令牌桶（自研） | 不用 Sentinel，省部署成本 |
 | 压测 | JMeter 5.6 | |
 | 部署 | Docker Compose + Nginx | 服务器 2G 内存 |

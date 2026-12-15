@@ -76,7 +76,7 @@
 - [ ] **3. 确认 Redis 在跑**（今天我已启动；以后开机自己起）：
   ```bash
   cd /d/develop/Redis && ./redis-server.exe redis.windows.conf &   # 启动
-  ./redis-cli.exe -a luohaoyu123 ping                              # 应返回 PONG
+  ./redis-cli.exe -a <REDIS_PASSWORD> ping                              # 应返回 PONG
   ```
 - [ ] **4. 编译 + 启动 + 健康检查**（Stage 0 完成标志）：
   ```bash
@@ -147,7 +147,7 @@ git tag v1-baseline
 ```bash
 curl localhost:8080/api/courses                 # 第一次慢（回源），第二次毫秒级
 curl localhost:8080/api/courses/999999          # 不存在的课 → 1001，且第二次请求不回源（看日志）
-/d/develop/Redis/redis-cli.exe -a luohaoyu123 keys "course:detail:*"   # 有空值缓存
+/d/develop/Redis/redis-cli.exe -a <REDIS_PASSWORD> keys "course:detail:*"   # 有空值缓存
 # L1 生效证明：连续两次请求，第二次日志里没有 Redis 查询
 ```
 
@@ -167,9 +167,9 @@ curl localhost:8080/api/courses/999999          # 不存在的课 → 1001，且
 
 ```bash
 curl -X POST localhost:8080/api/admin/warmup
-/d/develop/Redis/redis-cli.exe -a luohaoyu123 --scan --pattern "course:cap:*" | head
-/d/develop/Redis/redis-cli.exe -a luohaoyu123 GET course:cap:1        # 应为 100
-/d/develop/Redis/redis-cli.exe -a luohaoyu123 SCARD course:selected:1  # 应为已选人数
+/d/develop/Redis/redis-cli.exe -a <REDIS_PASSWORD> --scan --pattern "course:cap:*" | head
+/d/develop/Redis/redis-cli.exe -a <REDIS_PASSWORD> GET course:cap:1        # 应为 100
+/d/develop/Redis/redis-cli.exe -a <REDIS_PASSWORD> SCARD course:selected:1  # 应为已选人数
 # 清掉 Redis 重启应用，GET /api/courses/1 不报错（走空值路径），再 warmup 恢复
 ```
 
@@ -224,14 +224,12 @@ git tag v2-lock-lua    # 压测 v2 状态 = 缓存 + Lua + 锁，同步落库
 
 ### 任务
 
-- [ ] **上午先装 RabbitMQ**（约 30 min）：
-  ```bash
-  winget install Erlang.ErlangOTP
-  winget install RabbitMQ.RabbitMQ    # 装完重开终端
-  rabbitmqctl status                  # 确认在跑；管理台插件: rabbitmq-plugins enable rabbitmq_management → localhost:15672 (guest/guest)
-  ```
-  装好后把 application.yml 的 `management.health.rabbit.enabled` 改回 `true`。
-  **winget 装不上就停下来告诉我，不要硬耗**（备选：暂缓 MQ，Day 6 先压 v1/v2/v4）。
+- [ ] **RabbitMQ 已预装**（2026-12-15，不用再走 winget——winget 里 `RabbitMQ.RabbitMQ` 包已下架）：
+  - 安装位置：`D:\develop\RabbitMQ`（4.4.1 zip 解压版），Erlang 29.2 在 `D:\develop\Erlang-29.2`
+  - 启动（zip 版不注册 Windows 服务）：双击 `D:\develop\RabbitMQ\start-rabbitmq.bat`；CLI 工具在 `sbin\`（`rabbitmqctl.bat` 等）
+  - 固定节点名 `rabbit@localhost`（本机中文主机名会让 CLI 报 badarg）；数据/日志已迁到 `D:\develop\RabbitMQ\{data,log}`，不占 C 盘
+  - 验证：`rabbitmqctl status`；管理台插件已启用 → `localhost:15672`（guest/guest）
+  - 装好后把 application.yml 的 `management.health.rabbit.enabled` 改回 `true`
 - [ ] MQ：选课成功后发消息 → 消费端落库（`INSERT ... ON DUPLICATE KEY UPDATE` 幂等）+ `sel:done:*` 去重键 + 死信队列；`selection.async-db=true` 开关切换同步/异步
 - [ ] Stage 4 限流：`TokenBucketLimiter` + `token_bucket.lua`（**参考实现已放好，先逐行看懂，参数自己定并写理由**），按 studentId 限流；加开关 `selection.rate-limit.enabled`（压测 v3/v4 切换用）
 - [ ] 想清楚并在注释写明：**异步落库后用户立刻查课表查不到怎么办**（面试第 12 问）
@@ -287,7 +285,7 @@ git tag v4-ratelimit    # 限流开
 
 ### 任务
 
-- [ ] 部署决策（到时问我，二选一）：**A.** 本机装 WSL2 + Docker Desktop 跑 docker compose（一次性成本 1-2h，简历可写"docker-compose 部署"）；**B.** 云服务器（若你有/愿意买 2G 轻量服务器，部署公网可访问，含金量最高）。**没真实部署就不写"已部署"**
+- [ ] 部署决策（到时问我，二选一）：**A.** 本机 WSL2 + Docker Desktop 已就绪（2026-12-15 复核：WSL 已装，Docker 29.8.2 + Compose v5.6.0 可用），跑 docker compose 不再有安装成本，简历可写"docker-compose 部署"；**B.** 云服务器（若你有/愿意买 2G 轻量服务器，部署公网可访问，含金量最高）。**没真实部署就不写"已部署"**
 - [ ] README 补完：架构图（文字版即可）、压测数据表（Day 6 实测值）、启动命令、方案 A 风险说明
 - [ ] **15 问全部自答**（蓝图第 11 节），答案要点写进 NOTES.md；答不上的回代码里重新看
 - [ ] 产出简历 4 条 bullet（蓝图第 10 节模板 + 实测数字），存到 WorkBuddy 供拼简历
