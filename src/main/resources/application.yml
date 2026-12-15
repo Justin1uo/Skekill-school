@@ -33,8 +33,11 @@ spring:
   data:
     redis:
       host: 127.0.0.1
-      port: 6379
-      # 本机 Redis（d:\develop\Redis）。真实密码在 application-local.yml，不进 Git
+      # 2026-12-15 裁决：开发期改用 D:\develop\Redis5（tporadowski 5.0.14.1，端口 6380）。
+      # 原 3.2.100（6379）与 Redisson 3.27.2 的锁 GET 命令不兼容（底层 NPE）。
+      # RedissonConfig 也读这个 port，两处自动一致；部署目标仍是 redis:7。
+      port: 6380
+      # 真实密码在 application-local.yml，不进 Git
       password: ${REDIS_PASSWORD:CHANGE_ME}
       lettuce:
         pool:
@@ -43,12 +46,19 @@ spring:
           min-idle: 2
 
   rabbitmq:
-    # Stage 5 前本机未装 RabbitMQ 也不影响启动（连接是懒加载）。
-    # Day 5 安装后把 management.health.rabbit.enabled 改回 true。
+    # 2026-12-15 RabbitMQ 4.4.1 已装到 D:\develop\RabbitMQ（节点名 rabbit@localhost）
     host: 127.0.0.1
     port: 5672
     username: guest
     password: guest
+    listener:
+      simple:
+        # ★ 手动 ACK 已在 @RabbitListener(ackMode=MANUAL) 指定；这里只配并发与预取
+        # prefetch=1：洪峰下每个消费者只拿一条，处理完再拿——防止慢消费者囤积消息导致
+        # 队列假空 + 内存膨胀（削峰的正确姿势是让队列积压，而不是让消费者堆在内存里）
+        prefetch: 1
+        concurrency: 2
+        max-concurrency: 4
 
 mybatis-plus:
   configuration:
@@ -66,13 +76,20 @@ management:
         include: health,info,metrics
   health:
     rabbit:
-      enabled: false   # ★ Stage 3 装好 RabbitMQ 后改为 true
+      enabled: true    # 2026-12-15 RabbitMQ 已装，健康检查纳入（DOWN 时 health 端点会如实反映）
 
 # 业务自定义开关（Stage 3 使用）
 selection:
   # MQ 异步落库开关：false = 同步写库（压测 v2 状态），true = 发 MQ 异步落库（压测 v3 状态）。
   # 用配置开关切换而不是改代码，保证 v2/v3 压测对照时代码完全一致，数据才有说服力。
-  async-db: false
+  async-db: ${ASYNC_DB:false}   # 默认同步；MQ 验证时 ASYNC_DB=true 环境变量覆盖，压测 v3/v4 同理
+  # Stage 4 令牌桶限流开关：false=v2/v3 压测状态（不限流），true=v4 状态。
+  # 参数理由：capacity=10 容纳页面打开的正常连点；rate=5/s 远超人工操作速度，
+  # 5000 学生 × 5 = 25000 req/s 上限高于压测目标，不会成为正常流量瓶颈。
+  rate-limit:
+    enabled: ${RATE_LIMIT:false}   # v4 压测时 RATE_LIMIT=true，与 async-db 组合出 v2/v3/v4
+    capacity: ${RL_CAPACITY:10}
+    rate: ${RL_RATE:5}
   # L2 TTL：base + U(0, jitter]，随机抖动是【雪崩】防线（见 CourseCacheService 类注释）。
   # L1 固定 60s 写在 Caffeine builder 里，不放这里——L1 是代码级容量策略，不是运维参数。
   cache:
