@@ -29,5 +29,8 @@ public class Student {
     /** 学分上限，gen-data 默认 30 */
     private Integer maxCredit;
 
+    /** 培养方案版本（M1 新增，对应 graduation_policy.policy_version）；NULL=未配置 */
+    private String policyVersion;
+
     private LocalDateTime createdAt;
 }

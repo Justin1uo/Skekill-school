@@ -62,3 +62,9 @@ CREATE TABLE IF NOT EXISTS selection (
 
 -- 测试数据（5000 学生 × 50 门课 × 每门 100 容量）不在这里插，
 -- 由 Stage 1 的 POST /api/admin/gen-data 接口生成（顺便是对批量插入的练习）。
+--
+-- ------------------------------------------------------------
+-- Agent 改造的数据底座迁移不在本文件里：见 sql/agent_extension.sql
+-- （M1：course_category / student_credit_progress / graduation_policy /
+--   agent_audit_log 四张新表 + student.policy_version），需在本文件之后执行；
+--   该脚本幂等，可重复执行。

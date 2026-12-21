@@ -11,6 +11,19 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface AdminMapper {
 
+    // M1 新增四张表：gen-data 重置时一并清空，否则残留旧政策/旧成绩会让固定种子"两次生成一致"失真
+    @Delete("DELETE FROM student_credit_progress")
+    int clearCreditProgress();
+
+    @Delete("DELETE FROM course_category")
+    int clearCourseCategory();
+
+    @Delete("DELETE FROM graduation_policy")
+    int clearGraduationPolicy();
+
+    @Delete("DELETE FROM agent_audit_log")
+    int clearAgentAuditLog();
+
     @Delete("DELETE FROM selection")
     int clearSelection();
 
