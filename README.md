@@ -31,9 +31,10 @@ JDK 17 · Spring Boot 3.2 · MyBatis-Plus 3.5 · MySQL 8 · Redis（Lua 原子�
 ```bash
 # 1. MySQL：本机 MySQL80 服务；建库导表
 mysql -uroot -p < sql/schema.sql
-# 2. Redis：本机原生 Redis
-cd /d/develop/Redis && ./redis-server.exe redis.windows.conf &
-# 3. 填好 application-local.yml 中 MySQL/Redis 密码后启动（该文件不进 Git）
+# 2. Redis：D:/develop/Redis5（5.0.14，端口 6380；Redisson 3.27 不兼容 3.2）
+cd /d/develop/Redis5/bin && ./redis-server.exe redis.windows.conf &
+# 3. 填好 application-local.yml 中 MySQL/Redis 密码后启动（该文件不进 Git）；必须用 JDK 21（JDK 25 会让 Lombok 失效）
+export JAVA_HOME="D:/develop/JDK" && export PATH="$JAVA_HOME/bin:$PATH"
 # 4. RabbitMQ（Stage 3 起需要）：双击 D:\develop\RabbitMQ\start-rabbitmq.bat，管理台 localhost:15672 (guest/guest)
 mvn spring-boot:run
 curl localhost:8080/actuator/health
@@ -47,3 +48,7 @@ curl localhost:8080/actuator/health
 - [DEVELOPMENT_GUIDE.md](DEVELOPMENT_GUIDE.md) — 7 天逐日执行指南
 - [NOTES.md](NOTES.md) — 问题 / 反思 / 优化记录
 - [sql/schema.sql](sql/schema.sql) — 建表脚本（含索引设计理由）
+- [docs/](docs/) — 项目文档体系：
+  - `00-进度与动作记录` / `01-项目红线与边界` / `02-技术笔记` / `03-代码规范`
+  - `04-需求文档`（A 底座 + B 选课决策 Agent 改造需求）/ `05-交付文档` / `06-产品介绍文档`
+  - `07-选课Agent讨论记录` / `08-交互文档` / `09-技术路线` / `10-项目路线`（Agent 改造为规划，尚未实现）
