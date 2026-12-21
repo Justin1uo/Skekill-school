@@ -21,7 +21,9 @@ logs/
 *.log
 dump.rdb
 
-# 压测产物（jmx 脚本保留，结果文件不入库）
+# 压测产物（jmx 脚本与结果摘要保留，原始 JTL/日志不入库；JTL 保留在本地可复核）
+benchmark/results/*.jtl
+benchmark/results/*.jmeter.log
 jmeter/results/
 jmeter/*.jtl
 jmeter/*.csv
@@ -29,3 +31,6 @@ jmeter/*.csv
 # OS
 .DS_Store
 Thumbs.db
+
+# Erlang 崩溃转储
+erl_crash.dump
