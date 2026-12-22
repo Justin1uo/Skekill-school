@@ -111,6 +111,15 @@ agent:
     # 单次工具执行超时与执行线程数；超时返回 2004，不静默重试
     timeout-ms: ${AGENT_TOOL_TIMEOUT_MS:1500}
     executor-size: ${AGENT_TOOL_POOL:16}
+  # M3 约束求解器（plan_semester 参考解/兜底；LLM 自主方案走 validate_plan）
+  solver:
+    # true=严格缺口（单类别方案学分不得超过该类别剩余缺口）；false=宽松（允许超缺口，仅按优先级）
+    strict-gap: ${AGENT_SOLVER_STRICT_GAP:true}
+    # 候选排序后截断上限（与 09-技术路线 §5.2 一致：≤50）
+    max-candidates: ${AGENT_SOLVER_MAX_CANDIDATES:50}
+    # 搜索预算：节点数 / 毫秒，任一超限返回当前最优近似解并标 optimal=false（确定性仍成立）
+    node-budget: ${AGENT_SOLVER_NODE_BUDGET:50000}
+    time-budget-ms: ${AGENT_SOLVER_TIME_BUDGET_MS:200}
 
 logging:
   level:

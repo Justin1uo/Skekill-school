@@ -29,6 +29,31 @@ PREPARE stmt FROM @ddl;
 EXECUTE stmt;
 DEALLOCATE PREPARE stmt;
 
+-- 1b) 课程语义信息（M3）：简介 + 标签，供 LLM 理解"探索性/规范性"等模糊偏好。
+--     ★ 只是给 LLM 的语义参考，不是硬约束；标签可能缺失/宽泛，最终判断仍由 LLM 做。
+--     ★ 不改既有列、不影响并发写链路；幂等（列已存在则跳过）。
+SET @has_course_desc := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'course' AND COLUMN_NAME = 'description'
+);
+SET @ddl := IF(@has_course_desc = 0,
+  'ALTER TABLE course ADD COLUMN description VARCHAR(255) NULL COMMENT ''课程简介（M3 语义信息）''',
+  'SELECT ''course.description already exists'' AS info');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
+SET @has_course_tags := (
+  SELECT COUNT(*) FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'course' AND COLUMN_NAME = 'tags'
+);
+SET @ddl := IF(@has_course_tags = 0,
+  'ALTER TABLE course ADD COLUMN tags VARCHAR(128) NULL COMMENT ''课程标签，逗号分隔（M3 语义信息）''',
+  'SELECT ''course.tags already exists'' AS info');
+PREPARE stmt FROM @ddl;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
+
 -- 2) 课程类别。
 --    v1 每门课一个主类别（超出/多归属列 P2，不在这里预留多对多）。
 --    "已修/缺口"必须知道一门课算哪个类别——没有它，学分只能算总数、算不出分类缺口。

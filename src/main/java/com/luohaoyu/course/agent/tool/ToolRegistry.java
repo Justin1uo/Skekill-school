@@ -24,6 +24,7 @@ import java.util.Map;
 public class ToolRegistry {
 
     private final L1QueryTools tools;
+    private final L2PlanTools planTools;
 
     private final Map<String, ToolDefinition> definitions = new LinkedHashMap<>();
 
@@ -77,6 +78,67 @@ public class ToolRegistry {
                                 "courseId", "integer", "课程 ID，可选，用于补充证据"),
                         List.of("code")),
                 tools::explainError);
+
+        // ==================== M3：L2 规划工具（只读；LLM 主导 + 工具校验） ====================
+
+        register("list_candidates",
+                "候选课程供给（只读）：返回满足硬约束（开放、有排课、未修过且未选、Redis 余量>0、"
+                        + "不与已选时段冲突、学分不超本学期剩余额度、类别有缺口）的候选课程，"
+                        + "含类别/学分/时段/余量/description/tags。只做硬过滤与确定性展示排序，"
+                        + "不判断“探索性/规范性”等语义偏好，也不替调用方做最终推荐；选哪些由上层自行决定。",
+                schema(props("categoryCode", "string",
+                                "可选，只返回该类别课程：MAJOR_REQUIRED/MAJOR_ELECTIVE/GENERAL/PUBLIC_ELECTIVE",
+                                "limit", "integer", "可选，返回数量上限，默认 5，范围 1-10"),
+                        List.of()),
+                planTools::listCandidates);
+
+        register("validate_plan",
+                "方案硬约束校验（只读）：对任意一组课程 ID 收集【全部】违规项（1001 课程不存在/未开放/无排课、"
+                        + "1003 方案内重复/已选/已修通过、1007 未预热、1002 满员、1004 方案内或与已选课程时间冲突、"
+                        + "1005 学分超上限），不短路，一次返回所有需修正项；同时给出方案学分与类别缺口覆盖统计。"
+                        + "不生成方案、不修改数据；LLM 自拟方案后应调用本工具验证。",
+                schema(props("courseIds", "array<integer>", "方案课程 ID 数组，必填，1-20 个"),
+                        List.of("courseIds")),
+                planTools::validatePlan);
+
+        register("plan_semester",
+                "学期方案确定性参考解/兜底（只读）：回溯+分支限界，在硬约束（学分不超过目标/上限、时段两两不冲突、"
+                        + "不与已选冲突、有余量、未修未选）下优化“缺口覆盖→偏好类别→接近目标学分→课程数/ID”，"
+                        + "返回 plan、totalCredits、categoryCoverage、remainingGaps、unmetConstraints、optimal。"
+                        + "不包含语义偏好（如探索性/规范性），是可选参考而非唯一方案来源。",
+                schema(props("targetCredits", "integer",
+                                "可选，目标学分（作为方案学分上限，总学分不超过该值并尽量贴近）；"
+                                        + "默认 min(本学期剩余学分额度, 培养方案总缺口)",
+                                "categoryPreference", "array<string>",
+                                "可选，类别偏好顺序（数组，元素为类别码，如 [\"MAJOR_ELECTIVE\",\"GENERAL\"]）",
+                                "excludeCourseIds", "array<integer>", "可选，排除的课程 ID 数组"),
+                        List.of()),
+                planTools::planSemester);
+
+        register("analyze_drop_impact",
+                "退选影响只读推演：输入必须是本学期已选课程 ID；输出退选后已选学分、所属类别已选学分、"
+                        + "预估缺口变化、展示用释放名额估算、是否配置学分下限（当前未配置）。"
+                        + "只计算不执行退选，也不写任何数据。",
+                schema(props("courseId", "integer", "本学期已选课程 ID，必填"),
+                        List.of("courseId")),
+                planTools::analyzeDropImpact);
+
+        register("compare_courses",
+                "多门课程结构化对比（只读，2-5 门）：返回每门的类别/学分/时段/余量/简介标签/是否已选已修/"
+                        + "与当前已选课表冲突/学分上限影响/缺口贡献。只给事实，不给推荐结论，"
+                        + "结论由上层智能体解释且不得自行加总或编造。",
+                schema(props("courseIds", "array<integer>", "2-5 门课程 ID 数组，必填，不可重复"),
+                        List.of("courseIds")),
+                planTools::compareCourses);
+
+        register("find_alternatives",
+                "满课/换课时的替代课推荐（只读）：目标课程已满或想换课时，返回同类别、有余量、未修未选、"
+                        + "不与已选（排除原课程自身占用）冲突、学分不超调整后额度、时段尽量接近原课程的最多 3 门替代课，"
+                        + "并说明时段距离/学分差/余量差异。不设候补队列，不执行换课。",
+                schema(props("courseId", "integer", "原课程 ID，必填",
+                                "limit", "integer", "可选，返回数量上限，默认 3，范围 1-3"),
+                        List.of("courseId")),
+                planTools::findAlternatives);
     }
 
     private void register(String name, String description, Map<String, Object> schema,
@@ -103,12 +165,22 @@ public class ToolRegistry {
         return s;
     }
 
-    /** 可变参数形式：key1, type1, desc1, key2, type2, desc2... */
+    /** 可变参数形式：key1, type1, desc1, key2, type2, desc2...
+     *  type 支持 "array<integer>" / "array<string>"（展开为 JSON Schema 的 array + items） */
     private static Map<String, Object> props(String... triples) {
         Map<String, Object> map = new LinkedHashMap<>();
         for (int i = 0; i + 2 < triples.length; i += 3) {
+            String type = triples[i + 1];
             Map<String, Object> p = new LinkedHashMap<>();
-            p.put("type", triples[i + 1]);
+            if (type != null && type.startsWith("array<") && type.endsWith(">")) {
+                String inner = type.substring("array<".length(), type.length() - 1);
+                p.put("type", "array");
+                Map<String, Object> items = new LinkedHashMap<>();
+                items.put("type", inner);
+                p.put("items", items);
+            } else {
+                p.put("type", type);
+            }
             p.put("description", triples[i + 2]);
             map.put(triples[i], p);
         }

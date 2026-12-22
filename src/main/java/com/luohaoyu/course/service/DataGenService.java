@@ -177,25 +177,36 @@ public class DataGenService {
                 students).length;
 
         // ---------- 2. 课程（随机序列保持与 M0 完全一致） ----------
+        // ★ M3 语义信息（description/tags）只由下标 + 课程名确定性推导，**不调用 rnd**，
+        //   保证压测数据分布与 M0–M2 完全一致（冻结生成器的纪律）；标签只是给 LLM 的语义线索，
+        //   可能宽泛或不准确，最终"探索性/规范性"判断仍由 LLM 结合对话完成，代码不定义这层语义。
         List<Object[]> courses = new ArrayList<>(COURSE_COUNT);
         Map<Long, Integer> creditByCourse = new HashMap<>(COURSE_COUNT);
         for (int i = 1; i <= COURSE_COUNT; i++) {
             int credit = 1 + rnd.nextInt(4);          // 学分 1-4
             creditByCourse.put((long) i, credit);
+            String name = COURSE_NAMES[i - 1];
+            String teacher = TEACHER_NAMES[i - 1];
+            String categoryCode = courseCategoryOf(i);
+            String categoryName = categoryNameOf(categoryCode);
+            String tags = tagsOf(name);
+            String description = descriptionOf(name, credit, categoryName, teacher, tags);
             courses.add(new Object[]{
                     (long) i,
                     String.format("C%03d", i),
-                    COURSE_NAMES[i - 1],
-                    TEACHER_NAMES[i - 1],
+                    name,
+                    teacher,
                     credit,
                     COURSE_CAPACITY,
                     0,                            // selected_count 归零，与 Redis 预热后的起点一致
-                    1                             // status 开放
+                    1,                            // status 开放
+                    description,
+                    tags
             });
         }
         int nCourse = jdbcTemplate.batchUpdate(
-                "INSERT INTO course (id, course_code, name, teacher, credit, capacity, selected_count, status) "
-                        + "VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO course (id, course_code, name, teacher, credit, capacity, selected_count, status, description, tags) "
+                        + "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 courses).length;
 
         // ---------- 3. 课程时段（同时留存内存副本供"已选"生成做冲突检查） ----------
@@ -470,6 +481,38 @@ public class DataGenService {
     }
 
     /** 版本 A 给 2022/2023 级，版本 B 给 2024/2025 级——用来演示"改版不追溯" */
+    /**
+     * 课程标签（M3 语义线索）：按课程名关键词确定性归类，无随机数。
+     * ★ 标签只作 LLM 的参考信号，不是判定规则；数据缺失或标签不准时由 LLM 结合简介/对话判断。
+     */
+    private static String tagsOf(String name) {
+        if (name.contains("实验")) {
+            return "实验操作,动手实践";
+        }
+        if (name.contains("设计") || name.contains("建模") || name.contains("写作") || name.contains("创新创业")) {
+            return "实践项目,设计思维";
+        }
+        if (name.contains("前沿") || name.contains("人工智能") || name.contains("机器学习")
+                || name.contains("大数据") || name.contains("云计算") || name.contains("物联网")
+                || name.contains("嵌入式") || name.contains("信息安全") || name.contains("分布式")
+                || name.contains("自然语言处理") || name.contains("图像处理") || name.contains("计算机图形学")) {
+            return "前沿技术,探索性";
+        }
+        if (name.contains("导论") || name.contains("概论") || name.contains("高等数学")
+                || name.contains("线性代数") || name.contains("概率论") || name.contains("离散数学")
+                || name.contains("复变函数") || name.contains("大学物理") || name.contains("大学英语")
+                || name.contains("综合英语") || name.contains("英语视听说")) {
+            return "基础理论,体系规范";
+        }
+        return "专业核心,体系规范";
+    }
+
+    private static String descriptionOf(String name, int credit, String categoryName,
+                                        String teacher, String tags) {
+        return "《" + name + "》是" + categoryName + "课程（" + credit + " 学分），方向标签："
+                + tags + "，由" + teacher + "讲授。";
+    }
+
     private static String policyVersionOf(String grade) {
         return ("2022".equals(grade) || "2023".equals(grade)) ? POLICY_VERSION_A : POLICY_VERSION_B;
     }

@@ -38,5 +38,11 @@ public class Course {
     /** 1 开放 0 关闭 */
     private Integer status;
 
+    /** 课程简介（M3 语义信息，供 LLM 理解课程方向；非硬约束） */
+    private String description;
+
+    /** 课程标签，逗号分隔（M3 语义信息，如 前沿技术,项目探索） */
+    private String tags;
+
     private LocalDateTime createdAt;
 }

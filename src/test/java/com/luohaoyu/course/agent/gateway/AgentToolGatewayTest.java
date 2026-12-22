@@ -173,6 +173,38 @@ class AgentToolGatewayTest {
     }
 
     @Test
+    @DisplayName("数组参数：合法数组进入处理器；元素类型错误/非数组 → 400")
+    void arrayArgumentValidation() {
+        Map<String, Object> items = new LinkedHashMap<>();
+        items.put("type", "integer");
+        Map<String, Object> idsProp = new LinkedHashMap<>();
+        idsProp.put("type", "array");
+        idsProp.put("items", items);
+        Map<String, Object> props = new LinkedHashMap<>();
+        props.put("ids", idsProp);
+        Map<String, Object> schema = new LinkedHashMap<>();
+        schema.put("type", "object");
+        schema.put("properties", props);
+        schema.put("required", List.of("ids"));
+
+        ToolDefinition def = new ToolDefinition("batch", "d", schema, args -> {
+            Object ids = args.get("ids");
+            return ToolResult.ok(((List<?>) ids).size());
+        });
+        when(registry.get("batch")).thenReturn(def);
+
+        ToolResult ok = gateway.invoke("tok", "batch", Map.of("ids", List.of(1, 2)), null);
+        assertEquals(0, ok.getCode());
+        assertEquals(2, ok.getData());
+
+        ToolResult badItem = gateway.invoke("tok", "batch", Map.of("ids", List.of(1, "x")), null);
+        assertEquals(400, badItem.getCode());
+
+        ToolResult notArray = gateway.invoke("tok", "batch", Map.of("ids", 5), null);
+        assertEquals(400, notArray.getCode());
+    }
+
+    @Test
     @DisplayName("工具执行超过预算 → 2004 超时")
     void toolTimeout() {
         ToolDefinition def = new ToolDefinition("slow", "d", noArgSchema(), args -> {

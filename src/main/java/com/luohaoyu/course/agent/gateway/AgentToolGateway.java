@@ -253,6 +253,48 @@ public class AgentToolGateway {
                 if (s.length() > 256) {
                     throw new BizException(ErrorCode.PARAM_ERROR, "参数 " + e.getKey() + " 过长");
                 }
+            } else if ("array".equals(type)) {
+                // M3：数组参数校验（items.type = integer/string；单参数最多 50 个元素，
+                // 业务层再收紧业务上限，如 compare 2-5 门、validate_plan 1-20 门）
+                if (!(v instanceof List<?> list)) {
+                    throw new BizException(ErrorCode.PARAM_ERROR, "参数 " + e.getKey() + " 应为数组");
+                }
+                if (list.size() > 50) {
+                    throw new BizException(ErrorCode.PARAM_ERROR,
+                            "参数 " + e.getKey() + " 元素过多（最多 50 个）");
+                }
+                Map<String, Object> items = (Map<String, Object>) p.get("items");
+                String itemType = items == null ? null : String.valueOf(items.get("type"));
+                for (Object el : list) {
+                    if (el == null) {
+                        throw new BizException(ErrorCode.PARAM_ERROR,
+                                "参数 " + e.getKey() + " 不能包含 null 元素");
+                    }
+                    if ("integer".equals(itemType)) {
+                        boolean ok;
+                        if (el instanceof Number n) {
+                            double d = n.doubleValue();
+                            ok = d == Math.rint(d);
+                        } else if (el instanceof String s) {
+                            ok = s.trim().matches("\\d{1,18}");
+                        } else {
+                            ok = false;
+                        }
+                        if (!ok) {
+                            throw new BizException(ErrorCode.PARAM_ERROR,
+                                    "参数 " + e.getKey() + " 的每个元素应为正整数");
+                        }
+                    } else if ("string".equals(itemType)) {
+                        if (!(el instanceof String s)) {
+                            throw new BizException(ErrorCode.PARAM_ERROR,
+                                    "参数 " + e.getKey() + " 的每个元素应为字符串");
+                        }
+                        if (s.length() > 256) {
+                            throw new BizException(ErrorCode.PARAM_ERROR,
+                                    "参数 " + e.getKey() + " 的元素过长");
+                        }
+                    }
+                }
             }
         }
     }
