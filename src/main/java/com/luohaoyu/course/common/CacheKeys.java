@@ -91,4 +91,24 @@ public final class CacheKeys {
     public static String selectionDone(long studentId, long courseId) {
         return "sel:done:" + studentId + ":" + courseId;
     }
+
+    // ---------- Agent 会话 / 入口限流（M2） ----------
+
+    /**
+     * agent:session:{tokenHash} → 会话 JSON（studentId、version、上下文状态），TTL 滑动续期。
+     * ★ 为什么 key 里是 token 的 SHA-256 而不是原始凭据：
+     *   凭据是 Bearer 语义，一旦 Redis 被 dump 或日志泄露原始 token 即可冒用；
+     *   服务端只存摘要，校验时同样算摘要查表——与"密码不存明文"同理。
+     */
+    public static String agentSession(String tokenHash) {
+        return "agent:session:" + tokenHash;
+    }
+
+    /**
+     * rl:agent:{studentId} → Agent 入口令牌桶（与选课 rl:select 分开：
+     * Agent 一次对话会连续调多个工具，限流预算必须独立，不能挤占选课名额）。
+     */
+    public static String agentRateLimit(long studentId) {
+        return "rl:agent:" + studentId;
+    }
 }

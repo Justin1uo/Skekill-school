@@ -24,7 +24,16 @@ public enum ErrorCode {
     TIME_CONFLICT(1004, "上课时间冲突"),
     CREDIT_EXCEEDED(1005, "学分超限"),
     BUSY(1006, "系统繁忙，请稍后重试"),   // 限流拒绝 / 抢锁失败，快速失败优于排队
-    NOT_WARMED_UP(1007, "选课尚未开放");  // Redis 中无名额数据 = 未预热，直接拒绝而非回源
+    NOT_WARMED_UP(1007, "选课尚未开放"),  // Redis 中无名额数据 = 未预热，直接拒绝而非回源
+
+    // ---- Agent 工具层错误码（M2 新增；与选课 1001–1007 区分，避免口径混淆）----
+    AGENT_SESSION_INVALID(2001, "会话无效或已过期，请重新登录"),
+    AGENT_FORBIDDEN(2002, "无权访问该学生的数据"),
+    AGENT_TOOL_NOT_FOUND(2003, "工具不存在"),
+    AGENT_TOOL_TIMEOUT(2004, "工具执行超时"),
+    AGENT_RATE_LIMITED(2005, "请求过于频繁，请稍后重试"),
+    AGENT_SESSION_CONFLICT(2006, "会话状态已更新，请刷新后重试"),
+    POLICY_NOT_CONFIGURED(2007, "当前培养方案未配置");
 
     private final int code;
     private final String msg;
